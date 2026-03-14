@@ -1,0 +1,163 @@
+{% extends 'base.html' %}
+
+{% block title %}Manage Access - Flask App{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <aside class="sidebar">
+        <h3>Admin Tools</h3>
+        <ul class="menu-items">
+            <li><a href="{{ url_for('dashboard') }}"><i class="fas fa-arrow-left"></i> Back to Dashboard</a></li>
+        </ul>
+    </aside>
+
+    <main class="main-content">
+        <header class="header">
+            <h1>User Access Control</h1>
+            <a href="{{ url_for('logout') }}" class="logout-btn">Logout</a>
+        </header>
+
+        <div class="user-selection-area">
+            <h3>Select User to Manage Access</h3>
+            <select id="userSelect" class="select-box">
+                <option value="">-- Choose a User --</option>
+                {% for user in users %}
+                <option value="{{ user.id }}">{{ user.username }} {% if user.is_admin %}(Admin){% endif %}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div id="accessArea" class="access-control-area">
+            <h3>Menu Permissions for <span id="selectedUsername" style="color: var(--primary-color);"></span></h3>
+            <p>Select the menus this user can access. Changes will be saved immediately.</p>
+            
+            <div class="menu-tree-container">
+                <ul class="menu-tree root-tree">
+                    {% macro render_tree(menu) %}
+                    <li class="tree-item" data-menu-id="{{ menu.id }}">
+                        <div class="tree-header">
+                            <input type="checkbox" class="menu-checkbox" value="{{ menu.id }}" id="chk-{{ menu.id }}">
+                            <label for="chk-{{ menu.id }}">
+                                <i class="{{ menu.icon }}"></i> {{ menu.name }}
+                            </label>
+                        </div>
+                        {% if menu.children %}
+                        <ul class="menu-tree">
+                            {% for child in menu.children %}
+                                {{ render_tree(child) }}
+                            {% endfor %}
+                        </ul>
+                        {% endif %}
+                    </li>
+                    {% endmacro %}
+
+                    {% for menu in menus %}
+                        {{ render_tree(menu) }}
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <div style="margin-top: 30px;">
+                <button id="saveAccessBtn" class="btn">Save Permissions</button>
+            </div>
+        </div>
+    </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const userSelect = document.getElementById('userSelect');
+    const accessArea = document.getElementById('accessArea');
+    const selectedUsername = document.getElementById('selectedUsername');
+    const checkboxes = document.querySelectorAll('.menu-checkbox');
+    const saveBtn = document.getElementById('saveAccessBtn');
+
+    // Load user's current permissions when selected
+    userSelect.addEventListener('change', function() {
+        const userId = this.value;
+        if (!userId) {
+            accessArea.style.display = 'none';
+            return;
+        }
+
+        const username = this.options[this.selectedIndex].text;
+        selectedUsername.innerText = username;
+        accessArea.style.display = 'block';
+
+        // Reset checkboxes
+        checkboxes.forEach(cb => cb.checked = false);
+
+        // Fetch user permissions
+        fetch(`/get-user-menus/${userId}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    data.menu_ids.forEach(id => {
+                        const cb = document.getElementById(`chk-${id}`);
+                        if (cb) cb.checked = true;
+                    });
+                }
+            });
+    });
+
+    // Handle cascading checkboxes (optional but good for UX)
+    checkboxes.forEach(cb => {
+        cb.addEventListener('change', function() {
+            const isChecked = this.checked;
+            const listItem = this.closest('.tree-item');
+            
+            // Auto-select children if parent is checked
+            const childrenCbs = listItem.querySelectorAll('.menu-tree .menu-checkbox');
+            childrenCbs.forEach(child => child.checked = isChecked);
+
+            // Auto-select parents if child is checked
+            if (isChecked) {
+                let parent = listItem.parentElement.closest('.tree-item');
+                while (parent) {
+                    const parentCb = parent.querySelector('.tree-header > .menu-checkbox');
+                    if (parentCb) parentCb.checked = true;
+                    parent = parent.parentElement.closest('.tree-item');
+                }
+            }
+        });
+    });
+
+    // Save functionality
+    saveBtn.addEventListener('click', function() {
+        const userId = userSelect.value;
+        const selectedIds = Array.from(document.querySelectorAll('.menu-checkbox:checked'))
+                                .map(cb => parseInt(cb.value));
+
+        this.disabled = true;
+        this.innerText = 'Saving...';
+
+        fetch('/update-access', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                user_id: userId,
+                menu_ids: selectedIds
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            this.disabled = false;
+            this.innerText = 'Save Permissions';
+            if (data.status === 'success') {
+                alert('Access permissions updated successfully!');
+            } else {
+                alert('Error: ' + data.message);
+            }
+        })
+        .catch(err => {
+            this.disabled = false;
+            this.innerText = 'Save Permissions';
+            console.error(err);
+            alert('Failed to save permissions');
+        });
+    });
+});
+</script>
+{% endblock %}

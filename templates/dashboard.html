@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - Flask App{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <aside class="sidebar">
+        <h3>Menu System</h3>
+        <ul class="menu-items">
+            {% macro render_menu(menu) %}
+                {% set has_access = menu in current_user.menus %}
+                {% if has_access %}
+                <li class="menu-item {% if menu.children %}has-children{% endif %}">
+                    <a href="{{ menu.route if not menu.children or menu.route != '#' else 'javascript:void(0)' }}" 
+                       class="{% if menu.children %}parent-link{% endif %}">
+                        <i class="{{ menu.icon }}"></i>
+                        <span>{{ menu.name }}</span>
+                        {% if menu.children %}
+                            <i class="fas fa-chevron-right arrow"></i>
+                        {% endif %}
+                    </a>
+                    {% if menu.children %}
+                    <ul class="submenu">
+                        {% for child in menu.children %}
+                            {{ render_menu(child) }}
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                </li>
+                {% endif %}
+            {% endmacro %}
+
+            {% for menu in menus %}
+                {{ render_menu(menu) }}
+            {% endfor %}
+        </ul>
+    </aside>
+
+    <main class="main-content">
+        <header class="header">
+            <h1>Welcome, {{ current_user.username }}!</h1>
+            <a href="{{ url_for('logout') }}" class="logout-btn">Logout</a>
+        </header>
+        
+        <div class="card">
+            <h2>System Overview</h2>
+            <p style="color: var(--text-muted); margin-bottom: 2rem;">Welcome to your dynamic administration panel. Use the sidebar to navigate through available modules.</p>
+            
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; margin-top: 1rem;">
+                <div style="padding: 1.5rem; background: #fff8f0; border-radius: 12px; border-left: 4px solid var(--primary-color);">
+                    <h4 style="margin: 0; color: var(--primary-color);">User Status</h4>
+                    <p style="font-size: 1.5rem; font-weight: 700; margin: 0.5rem 0;">Active</p>
+                    <small style="color: var(--text-muted);">Last login: Today</small>
+                </div>
+                <div style="padding: 1.5rem; background: #f0f7ff; border-radius: 12px; border-left: 4px solid #007bff;">
+                    <h4 style="margin: 0; color: #007bff;">Role</h4>
+                    <p style="font-size: 1.5rem; font-weight: 700; margin: 0.5rem 0;">{{ 'Administrator' if current_user.is_admin else 'Standard User' }}</p>
+                    <small style="color: var(--text-muted);">Permissions verified</small>
+                </div>
+                <div style="padding: 1.5rem; background: #f0fff4; border-radius: 12px; border-left: 4px solid #28a745;">
+                    <h4 style="margin: 0; color: #28a745;">Assigned Menus</h4>
+                    <p style="font-size: 1.5rem; font-weight: 700; margin: 0.5rem 0;">{{ current_user.menus|length }}</p>
+                    <small style="color: var(--text-muted);">Dynamic access enabled</small>
+                </div>
+            </div>
+            
+            {% if current_user.is_admin %}
+            <div style="background-color: #fff3cd; padding: 1.5rem; border-radius: 12px; margin-top: 2.5rem; border: 1px solid #ffeeba; display: flex; align-items: center; gap: 1rem;">
+                <i class="fas fa-info-circle" style="font-size: 1.5rem; color: #856404;"></i>
+                <div>
+                    <h4 style="margin: 0; color: #856404;">Admin Privileges Active</h4>
+                    <p style="margin: 0; color: #856404; opacity: 0.8;">You have full control over user menu access. <a href="{{ url_for('manage_menus') }}" style="color: #856404; font-weight: 700;">Go to Admin Panel &rarr;</a></p>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </main>
+</div>
+{% endblock %}
